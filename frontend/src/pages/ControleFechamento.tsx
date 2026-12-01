@@ -39,7 +39,7 @@ type ToastState = {
   previous: ControleFechamentoUpsert[]
 } | null
 
-const POLL_MS = 25_000
+const POLL_MS = 20_000
 const TOAST_MS = 6_000
 
 function isTab(value: string | null): value is TabFechamento {
@@ -107,14 +107,19 @@ export default function ControleFechamento() {
 
   const load = useCallback(
     async (opts?: { soft?: boolean }) => {
+      // Evita sobrescrever alteração otimista ainda em voo.
+      if (opts?.soft && queues.current.size > 0) return
       if (!opts?.soft) setLoading(true)
-      setError(null)
+      if (!opts?.soft) setError(null)
       try {
         const rows = await apiFetch<ControleFechamentoItem[]>(
-          `/api/controle-fechamento?competencia=${encodeURIComponent(competencia)}`,
+          `/api/controle-fechamento?competencia=${encodeURIComponent(competencia)}&_=${Date.now()}`,
+          { cache: 'no-store' },
         )
         setMap(buildStatusMap(rows))
       } catch (err) {
+        // No poll silencioso não apaga a tela com erro transitório.
+        if (opts?.soft) return
         const msg =
           err instanceof ApiError
             ? err.message
@@ -135,7 +140,20 @@ export default function ControleFechamento() {
     const id = window.setInterval(() => {
       void load({ soft: true })
     }, POLL_MS)
-    return () => window.clearInterval(id)
+
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void load({ soft: true })
+      }
+    }
+    window.addEventListener('focus', refreshIfVisible)
+    document.addEventListener('visibilitychange', refreshIfVisible)
+
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('focus', refreshIfVisible)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
+    }
   }, [load])
 
   const showToast = useCallback((message: string, previous: ControleFechamentoUpsert[]) => {
