@@ -612,3 +612,31 @@ export interface CreditosImportResult {
   }[]
   cnpj_arquivo: string
 }
+
+export type EtapaFechamento =
+  | 'faturamento'
+  | 'apuracao'
+  | 'provisao'
+  | 'piscofins'
+
+export interface ControleFechamentoItem {
+  id?: string | null
+  competencia: string
+  etapa: EtapaFechamento
+  empresa_slug: string
+  empresa: string
+  liberado: boolean
+  obs: string
+  updated_by?: string | null
+  updated_by_nome?: string | null
+  updated_at?: string | null
+}
+
+export interface ControleFechamentoUpsert {
+  competencia: string
+  etapa: EtapaFechamento
+  empresa_slug: string
+  empresa: string
+  liberado: boolean
+  obs: string
+}

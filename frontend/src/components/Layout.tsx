@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronDown,
   CircleDollarSign,
+  ClipboardCheck,
   ClipboardList,
   FileWarning,
   Gavel,
@@ -78,13 +79,20 @@ const contenciosoNav: NavItem[] = [
   },
 ]
 
-/** Submenu Tarefas: Minhas tarefas, Pendências, Fechamento, Calendário. */
+/** Submenu Tarefas: Minhas tarefas, Liberação mensal, Pendências, Fechamento, Calendário. */
 const tarefasNav: NavItem[] = [
   {
     to: '/minhas-tarefas',
     label: 'Minhas tarefas',
     end: false,
     icon: ListTodo,
+    hideForDiretor: true,
+  },
+  {
+    to: '/controle-fechamento',
+    label: 'Liberação mensal',
+    end: false,
+    icon: ClipboardCheck,
     hideForDiretor: true,
   },
   {

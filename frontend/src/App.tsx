@@ -5,6 +5,7 @@ import { AuthSkeleton } from './components/ui/PageSkeletons'
 import { useAuth } from './context/AuthContext'
 import Atividades from './pages/Atividades'
 import Calendario from './pages/Calendario'
+import ControleFechamento from './pages/ControleFechamento'
 import Dashboard from './pages/Dashboard'
 import Diretoria from './pages/Diretoria'
 import EsqueciSenha from './pages/EsqueciSenha'
@@ -82,6 +83,21 @@ function PainelFiscalRoute({ children }: { children: ReactNode }) {
   }
 
   if (!canReadPainelFiscal) {
+    return <Navigate to={homePath} replace />
+  }
+
+  return <>{children}</>
+}
+
+/** Analistas (user) e admin — diretor redirecionado. */
+function AnalistaRoute({ children }: { children: ReactNode }) {
+  const { isDiretor, loading, homePath } = useAuth()
+
+  if (loading) {
+    return <AuthSkeleton fullScreen={false} />
+  }
+
+  if (isDiretor) {
     return <Navigate to={homePath} replace />
   }
 
@@ -167,6 +183,14 @@ export default function App() {
           }
         />
         <Route path="minhas-tarefas" element={<MinhasTarefas />} />
+        <Route
+          path="controle-fechamento"
+          element={
+            <AnalistaRoute>
+              <ControleFechamento />
+            </AnalistaRoute>
+          }
+        />
         <Route path="kanban" element={<Navigate to="/minhas-tarefas" replace />} />
         <Route path="calendario" element={<Calendario />} />
         <Route path="obrigacoes" element={<Obrigacoes />} />

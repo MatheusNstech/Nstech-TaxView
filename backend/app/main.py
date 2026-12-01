@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
     atividades,
     auth_token,
+    controle_fechamento,
     creditos,
     dashboard,
     empresas,
@@ -83,6 +84,7 @@ app.include_router(painel_fiscal.router, prefix="/api")
 app.include_router(perdcomp.router, prefix="/api")
 app.include_router(creditos.router, prefix="/api")
 app.include_router(creditos.selic_router, prefix="/api")
+app.include_router(controle_fechamento.router, prefix="/api")
 
 
 @app.get("/api/health")

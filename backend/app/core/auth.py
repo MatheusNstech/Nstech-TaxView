@@ -294,6 +294,30 @@ async def require_perdcomp_editor(
     return user
 
 
+async def require_controle_fechamento(
+    user: Annotated[AuthUser, Depends(get_current_user)],
+) -> AuthUser:
+    """Analistas (user) e admin — diretor não acessa."""
+    if user.role == "diretor":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito a analistas e administradores",
+        )
+    return user
+
+
+async def require_controle_fechamento_writer(
+    user: Annotated[AuthUser, Depends(require_controle_fechamento)],
+) -> AuthUser:
+    if not user.can_write:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Conta somente leitura (visualizador)",
+        )
+    assert_password_changed(user)
+    return user
+
+
 def get_db_client(
     user: Annotated[AuthUser, Depends(get_current_user)],
     settings: Annotated[Settings, Depends(get_settings)],
