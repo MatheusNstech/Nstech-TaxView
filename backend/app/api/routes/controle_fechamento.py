@@ -22,8 +22,28 @@ router = APIRouter(prefix="/controle-fechamento", tags=["controle-fechamento"])
 
 TABLE = "controle_fechamento_status"
 
-EtapaId = Literal["faturamento", "apuracao", "provisao", "piscofins"]
-ETAPAS: frozenset[str] = frozenset({"faturamento", "apuracao", "provisao", "piscofins"})
+EtapaId = Literal[
+    "faturamento",
+    "apuracao",
+    "provisao",
+    "piscofins",
+    "cprb",
+    "rec_fin_piscofins",
+    "irpj_csll",
+    "apuracao_importacao",
+]
+ETAPAS: frozenset[str] = frozenset(
+    {
+        "faturamento",
+        "apuracao",
+        "provisao",
+        "piscofins",
+        "cprb",
+        "rec_fin_piscofins",
+        "irpj_csll",
+        "apuracao_importacao",
+    }
+)
 
 
 class ControleFechamentoItemOut(BaseModel):
@@ -50,11 +70,11 @@ class ControleFechamentoItemUpsert(BaseModel):
 
 class LiberarLoteBody(BaseModel):
     competencia: date
-    items: list[ControleFechamentoItemUpsert] = Field(min_length=1, max_length=140)
+    items: list[ControleFechamentoItemUpsert] = Field(min_length=1, max_length=280)
 
 
 class DesfazerBody(BaseModel):
-    items: list[ControleFechamentoItemUpsert] = Field(min_length=1, max_length=140)
+    items: list[ControleFechamentoItemUpsert] = Field(min_length=1, max_length=280)
 
 
 def _parse_competencia(value: str) -> date:

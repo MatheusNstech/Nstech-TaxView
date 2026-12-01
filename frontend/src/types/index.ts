@@ -618,6 +618,10 @@ export type EtapaFechamento =
   | 'apuracao'
   | 'provisao'
   | 'piscofins'
+  | 'cprb'
+  | 'rec_fin_piscofins'
+  | 'irpj_csll'
+  | 'apuracao_importacao'
 
 export interface ControleFechamentoItem {
   id?: string | null

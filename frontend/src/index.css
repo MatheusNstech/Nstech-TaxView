@@ -418,27 +418,103 @@ html.dark {
 
 /* Controle de fechamento (liberação mensal) */
 .cf-root {
-  --cf-hero: #4fb3e8;
-  --cf-ok: #10223a;
-  --cf-pend: #ff7a1a;
-  --cf-pend-bg: #fff1e6;
-  --cf-toast-bg: #10223a;
+  --cf-hero: var(--color-brand-500);
+  --cf-ok: #16a34a;
+  --cf-ok-fg: #ffffff;
+  --cf-pend: #64748b;
+  --cf-pend-bg: #e2e8f0;
+  --cf-pend-border: #cbd5e1;
+  --cf-toast-bg: var(--color-brand-700);
+  --cf-badge: var(--color-brand-500);
 }
 
 html.dark .cf-root {
-  --cf-hero: #12385a;
-  --cf-ok: #4fb3e8;
-  --cf-pend-bg: rgb(255 122 26 / 0.18);
-  --cf-toast-bg: #12385a;
+  --cf-hero: var(--color-brand-600);
+  --cf-ok: #22c55e;
+  --cf-ok-fg: #052e16;
+  --cf-pend: #94a3b8;
+  --cf-pend-bg: rgb(148 163 184 / 0.18);
+  --cf-pend-border: rgb(148 163 184 / 0.35);
+  --cf-toast-bg: var(--color-brand-700);
 }
 
 .cf-hero {
-  background: var(--cf-hero);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.22) 0%, transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgb(194 46 0 / 0.45) 0%, transparent 50%),
+    linear-gradient(
+      135deg,
+      var(--color-brand-400) 0%,
+      var(--color-brand-500) 42%,
+      var(--color-brand-700) 100%
+    );
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.18) inset,
+    0 18px 40px -24px rgb(194 46 0 / 0.55);
+}
+
+html.dark .cf-hero {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.12) 0%, transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgb(0 0 0 / 0.35) 0%, transparent 50%),
+    linear-gradient(
+      135deg,
+      var(--color-brand-500) 0%,
+      var(--color-brand-600) 48%,
+      var(--color-brand-800) 100%
+    );
+}
+
+/* Competência legível sobre o hero laranja */
+.cf-hero .cf-month-picker {
+  width: 10.5rem;
+  flex-shrink: 0;
+}
+
+.cf-hero .cf-month-picker .glass-control {
+  height: 2.5rem;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  background: rgb(255 255 255 / 0.96);
+  color: var(--color-ink);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.9) inset,
+    0 8px 20px -12px rgb(33 43 54 / 0.35);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.cf-hero .cf-month-picker .glass-control:hover {
+  border-color: #fff;
+  background: #fff;
+}
+
+.cf-hero .cf-month-picker .glass-control svg {
+  color: var(--color-brand-600);
 }
 
 .cf-kpi {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  height: 100%;
+  min-height: 9rem;
   background: rgb(255 255 255 / 0.14);
   border: 1px solid rgb(255 255 255 / 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.cf-kpi-title {
+  min-height: 2.625rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.cf-kpi-bar {
+  margin-top: auto;
 }
 
 .cf-kpi:focus-visible,
@@ -446,38 +522,68 @@ html.dark .cf-root {
 .cf-root button:focus-visible,
 .cf-root input:focus-visible,
 .cf-root select:focus-visible {
-  outline: 2px solid #ff7a1a;
+  outline: 2px solid var(--color-brand-500);
   outline-offset: 2px;
 }
 
 .cf-note {
-  background: var(--cf-pend-bg);
-  color: #9a3d00;
-  border: 1px solid rgb(255 122 26 / 0.35);
+  background: #fff4f0;
+  color: var(--color-brand-800);
+  border: 1px solid rgb(255 61 3 / 0.28);
 }
 
 html.dark .cf-note {
-  color: #ffc08a;
+  background: rgb(255 61 3 / 0.12);
+  color: #ffc4b3;
 }
 
 .cf-badge {
-  background: var(--cf-pend);
+  background: var(--cf-badge);
   color: #fff;
 }
 
 .cf-cell-ok {
   background: var(--cf-ok);
-  color: #fff;
-}
-
-html.dark .cf-cell-ok {
-  color: #10223a;
+  color: var(--cf-ok-fg);
 }
 
 .cf-cell-pend {
   background: var(--cf-pend-bg);
   color: var(--cf-pend);
-  border: 1px solid rgb(255 122 26 / 0.35);
+  border: 1px solid var(--cf-pend-border);
+}
+
+.cf-kpi-scroll {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(9.5rem, 1fr);
+  align-items: stretch;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+@media (min-width: 1280px) {
+  .cf-kpi-scroll {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    overflow: visible;
+  }
+}
+
+.cf-tabs-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+}
+
+@media (min-width: 1100px) {
+  .cf-tabs-scroll {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
 }
 
 .cf-toast {

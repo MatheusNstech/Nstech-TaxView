@@ -43,6 +43,10 @@ export type EtapaFechamentoId =
   | 'apuracao'
   | 'provisao'
   | 'piscofins'
+  | 'cprb'
+  | 'rec_fin_piscofins'
+  | 'irpj_csll'
+  | 'apuracao_importacao'
 
 export const ETAPAS_FECHAMENTO: {
   id: EtapaFechamentoId
@@ -53,7 +57,17 @@ export const ETAPAS_FECHAMENTO: {
   { id: 'apuracao', nome: 'Apuração', ab: 'Apur.' },
   { id: 'provisao', nome: 'Provisão Cutoff', ab: 'Prov.' },
   { id: 'piscofins', nome: 'Apuração PIS/COFINS', ab: 'PIS/COF' },
+  { id: 'cprb', nome: 'CPRB', ab: 'CPRB' },
+  {
+    id: 'rec_fin_piscofins',
+    nome: 'Receitas Financeiras (PIS/COFINS)',
+    ab: 'Rec.Fin.',
+  },
+  { id: 'irpj_csll', nome: 'IRPJ/CSLL', ab: 'IRPJ' },
+  { id: 'apuracao_importacao', nome: 'Apuração Importação', ab: 'Imp.' },
 ]
+
+export const TOTAL_ETAPAS_POR_EMPRESA = ETAPAS_FECHAMENTO.length
 
 export type TabFechamento = 'dashboard' | EtapaFechamentoId
 
@@ -141,7 +155,7 @@ export function countLiberadosEtapa(
   return n
 }
 
-/** Empresas com as 4 etapas liberadas. */
+/** Empresas com todas as etapas liberadas. */
 export function countEmpresasCompletas(map: Map<string, StatusMapItem>): number {
   let n = 0
   for (const emp of EMPRESAS_FECHAMENTO) {
@@ -179,7 +193,7 @@ export function matrizTsv(map: Map<string, StatusMapItem>): string {
       getStatus(map, et.id, slug).liberado ? 'Liberado' : 'Não liberado',
     )
     const total = cells.filter((c) => c === 'Liberado').length
-    return [emp, ...cells, `${total}/4`].join('\t')
+    return [emp, ...cells, `${total}/${TOTAL_ETAPAS_POR_EMPRESA}`].join('\t')
   })
   return [header, ...lines].join('\n')
 }

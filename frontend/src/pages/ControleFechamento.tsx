@@ -1,4 +1,4 @@
-import { Check, ClipboardCopy, Loader2, Undo2, X } from 'lucide-react'
+import { Check, ClipboardCopy, FileDown, Loader2, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import GlassMonthPicker from '../components/GlassMonthPicker'
@@ -8,6 +8,7 @@ import {
   EMPRESAS_FECHAMENTO,
   ETAPAS_FECHAMENTO,
   TOTAL_ETAPAS,
+  TOTAL_ETAPAS_POR_EMPRESA,
   buildStatusMap,
   chaveStatus,
   countEmpresasCompletas,
@@ -22,6 +23,7 @@ import {
   type StatusMapItem,
   type TabFechamento,
 } from '../lib/controleFechamento'
+import { downloadControleFechamentoHtml } from '../lib/controleFechamentoHtml'
 import {
   currentCompetenciaMonth,
   formatCompetencia,
@@ -337,40 +339,6 @@ export default function ControleFechamento() {
     })
   }, [etapaFilter, etapaQ, map, tab])
 
-  const feed = useMemo(() => {
-    const items: {
-      empresa: string
-      etapa: EtapaFechamentoId
-      liberado: boolean
-      at: string
-      by: string
-    }[] = []
-    for (const emp of EMPRESAS_FECHAMENTO) {
-      const slug = slugEmpresa(emp)
-      for (const et of ETAPAS_FECHAMENTO) {
-        const st = getStatus(map, et.id, slug)
-        if (!st.updated_at) continue
-        items.push({
-          empresa: emp,
-          etapa: et.id,
-          liberado: st.liberado,
-          at: st.updated_at,
-          by: autorLabel(st),
-        })
-      }
-    }
-    return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8)
-  }, [map])
-
-  const pendenciasPorEtapa = useMemo(() => {
-    return ETAPAS_FECHAMENTO.map((et) => ({
-      ...et,
-      pendentes: EMPRESAS_FECHAMENTO.filter(
-        (emp) => !getStatus(map, et.id, slugEmpresa(emp)).liberado,
-      ),
-    }))
-  }, [map])
-
   const undo = async () => {
     if (!toast?.previous.length || !canWrite) return
     const previous = toast.previous
@@ -432,6 +400,15 @@ export default function ControleFechamento() {
     }
   }
 
+  const exportHtml = () => {
+    try {
+      downloadControleFechamentoHtml(map, competencia)
+      showToast('HTML estático baixado', [])
+    } catch {
+      setError('Não foi possível gerar o HTML')
+    }
+  }
+
   const mesLabel = formatCompetencia(competencia)
 
   return (
@@ -443,11 +420,12 @@ export default function ControleFechamento() {
               Fechamento de {mesLabel}
             </h1>
             <p className="mt-1 text-sm text-white/85">
-              {empresasOk} de {EMPRESAS_FECHAMENTO.length} empresas com as 4 etapas
-              liberadas
+              {empresasOk} de {EMPRESAS_FECHAMENTO.length} empresas com as{' '}
+              {TOTAL_ETAPAS_POR_EMPRESA} etapas liberadas
             </p>
           </div>
           <GlassMonthPicker
+            className="cf-month-picker"
             value={month}
             onChange={setMonth}
             ariaLabel="Competência"
@@ -455,18 +433,22 @@ export default function ControleFechamento() {
           />
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="cf-kpi-scroll mt-4">
           <button
             type="button"
             onClick={() => setTab('dashboard')}
             className="cf-kpi rounded-xl p-3 text-left"
           >
-            <p className="text-xs font-medium text-white/80">Geral</p>
-            <p className="mt-1 text-2xl font-semibold text-white">{pct}%</p>
-            <p className="text-xs text-white/75">
+            <p className="cf-kpi-title text-xs font-medium text-white/80">
+              Geral
+            </p>
+            <p className="mt-1 text-2xl font-semibold leading-none text-white">
+              {pct}%
+            </p>
+            <p className="mt-1 text-xs text-white/75">
               {liberados} de {TOTAL_ETAPAS} etapas liberadas
             </p>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
+            <div className="cf-kpi-bar mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
               <div
                 className="h-full rounded-full bg-white"
                 style={{ width: `${pct}%` }}
@@ -481,17 +463,20 @@ export default function ControleFechamento() {
               <button
                 key={et.id}
                 type="button"
+                title={et.nome}
                 onClick={() => setTab(et.id)}
                 className="cf-kpi rounded-xl p-3 text-left"
               >
-                <p className="text-xs font-medium text-white/80">{et.nome}</p>
-                <p className="mt-1 text-lg font-semibold text-white">
+                <p className="cf-kpi-title text-xs font-medium text-white/80">
+                  {et.nome}
+                </p>
+                <p className="mt-1 text-lg font-semibold leading-none text-white">
                   {ok}/{EMPRESAS_FECHAMENTO.length}
                 </p>
-                <p className="text-xs text-white/75">
+                <p className="mt-1 text-xs text-white/75">
                   {pend} pendência{pend === 1 ? '' : 's'}
                 </p>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
+                <div className="cf-kpi-bar mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
                   <div
                     className="h-full rounded-full bg-white"
                     style={{ width: `${ep}%` }}
@@ -503,7 +488,7 @@ export default function ControleFechamento() {
         </div>
       </header>
 
-      <nav className="glass-panel flex flex-wrap gap-1 p-1">
+      <nav className="glass-panel cf-tabs-scroll p-1">
         <TabBtn
           active={tab === 'dashboard'}
           onClick={() => setTab('dashboard')}
@@ -517,7 +502,7 @@ export default function ControleFechamento() {
               key={et.id}
               active={tab === et.id}
               onClick={() => setTab(et.id)}
-              label={et.nome}
+              label={et.ab}
               badge={pend > 0 ? pend : undefined}
             />
           )
@@ -550,8 +535,7 @@ export default function ControleFechamento() {
           busyKey={busyKey}
           onToggle={toggleCelula}
           onCopy={copyExcel}
-          feed={feed}
-          pendencias={pendenciasPorEtapa}
+          onExportHtml={exportHtml}
           onGotoEtapa={setTab}
         />
       ) : (
@@ -640,9 +624,9 @@ function TabBtn({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
         active
-          ? 'bg-[color:var(--color-ink)] text-white'
+          ? 'bg-[color:var(--color-brand-500)] text-white'
           : 'text-[color:var(--color-muted)] hover:bg-black/5 dark:hover:bg-white/5'
       }`}
     >
@@ -667,8 +651,7 @@ function DashboardView({
   busyKey,
   onToggle,
   onCopy,
-  feed,
-  pendencias,
+  onExportHtml,
   onGotoEtapa,
 }: {
   map: Map<string, StatusMapItem>
@@ -681,177 +664,113 @@ function DashboardView({
   busyKey: string | null
   onToggle: (empresa: string, etapa: EtapaFechamentoId) => void
   onCopy: () => void
-  feed: {
-    empresa: string
-    etapa: EtapaFechamentoId
-    liberado: boolean
-    at: string
-    by: string
-  }[]
-  pendencias: {
-    id: EtapaFechamentoId
-    nome: string
-    ab: string
-    pendentes: string[]
-  }[]
+  onExportHtml: () => void
   onGotoEtapa: (t: TabFechamento) => void
 }) {
   return (
-    <div className="space-y-4">
-      <div className="glass-panel space-y-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            value={dashQ}
-            onChange={(e) => setDashQ(e.target.value)}
-            placeholder="Buscar empresa…"
-            className="min-h-11 flex-1 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--control-bg)] px-3 text-sm"
-          />
-          <select
-            value={dashFilter}
-            onChange={(e) => setDashFilter(e.target.value as DashFilter)}
-            className="min-h-11 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--control-bg)] px-3 text-sm"
-          >
-            <option value="todas">Todas</option>
-            <option value="pendencia">Com pendência</option>
-            <option value="completas">100% liberadas</option>
-          </select>
-          <button
-            type="button"
-            onClick={onCopy}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[color:var(--color-line)] px-3 text-sm font-medium"
-          >
-            <ClipboardCopy className="h-4 w-4" /> Copiar para Excel
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="cf-matrix w-full min-w-[36rem] border-collapse text-sm">
-            <thead>
-              <tr>
-                <th className="sticky left-0 z-[1] bg-[color:var(--color-panel)] px-2 py-2 text-left font-semibold">
-                  Empresa
-                </th>
-                {ETAPAS_FECHAMENTO.map((et) => (
-                  <th key={et.id} className="px-2 py-2 text-center font-semibold">
-                    <button
-                      type="button"
-                      className="hover:underline"
-                      onClick={() => onGotoEtapa(et.id)}
-                    >
-                      {et.ab}
-                    </button>
-                  </th>
-                ))}
-                <th className="cf-total-col px-2 py-2 text-center font-semibold">
-                  Total
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {empresas.map((emp) => {
-                const slug = slugEmpresa(emp)
-                const total = ETAPAS_FECHAMENTO.filter((et) =>
-                  getStatus(map, et.id, slug).liberado,
-                ).length
-                return (
-                  <tr key={emp}>
-                    <td className="sticky left-0 z-[1] bg-[color:var(--color-panel)] px-2 py-1.5 font-medium">
-                      {emp}
-                    </td>
-                    {ETAPAS_FECHAMENTO.map((et) => {
-                      const st = getStatus(map, et.id, slug)
-                      const key = chaveStatus(et.id, slug)
-                      return (
-                        <td key={et.id} className="px-1 py-1 text-center">
-                          <button
-                            type="button"
-                            disabled={!canWrite || busyKey === key}
-                            aria-label={`${emp} · ${et.nome}: ${
-                              st.liberado ? 'Liberado' : 'Não liberado'
-                            }`}
-                            onClick={() => onToggle(emp, et.id)}
-                            className={`cf-cell inline-flex h-11 w-11 items-center justify-center rounded-lg text-base font-semibold ${
-                              st.liberado ? 'cf-cell-ok' : 'cf-cell-pend'
-                            } ${!canWrite ? 'cursor-default opacity-90' : ''}`}
-                          >
-                            {st.liberado ? <Check className="h-4 w-4" /> : '–'}
-                          </button>
-                        </td>
-                      )
-                    })}
-                    <td className="cf-total-col px-2 py-1.5 text-center tabular-nums">
-                      {total}/4
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          {empresas.length === 0 && (
-            <p className="py-6 text-center text-sm text-[color:var(--color-muted)]">
-              Nenhuma empresa neste filtro.
-            </p>
-          )}
-        </div>
+    <div className="glass-panel space-y-3 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          value={dashQ}
+          onChange={(e) => setDashQ(e.target.value)}
+          placeholder="Buscar empresa…"
+          className="min-h-11 flex-1 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--control-bg)] px-3 text-sm"
+        />
+        <select
+          value={dashFilter}
+          onChange={(e) => setDashFilter(e.target.value as DashFilter)}
+          className="min-h-11 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--control-bg)] px-3 text-sm"
+        >
+          <option value="todas">Todas</option>
+          <option value="pendencia">Com pendência</option>
+          <option value="completas">100% liberadas</option>
+        </select>
+        <button
+          type="button"
+          onClick={onCopy}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[color:var(--color-line)] px-3 text-sm font-medium"
+        >
+          <ClipboardCopy className="h-4 w-4" /> Copiar para Excel
+        </button>
+        <button
+          type="button"
+          onClick={onExportHtml}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[color:var(--color-line)] px-3 text-sm font-medium"
+        >
+          <FileDown className="h-4 w-4" /> Exportar HTML
+        </button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass-panel p-4">
-          <h2 className="text-sm font-semibold">Últimas alterações</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {feed.length === 0 && (
-              <li className="text-[color:var(--color-muted)]">
-                Ainda não há alterações nesta competência.
-              </li>
-            )}
-            {feed.map((f) => {
-              const et = ETAPAS_FECHAMENTO.find((e) => e.id === f.etapa)
+      <div className="overflow-x-auto">
+        <table className="cf-matrix w-full min-w-[52rem] border-collapse text-sm">
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-[1] bg-[color:var(--color-panel)] px-2 py-2 text-left font-semibold">
+                Empresa
+              </th>
+              {ETAPAS_FECHAMENTO.map((et) => (
+                <th key={et.id} className="px-2 py-2 text-center font-semibold">
+                  <button
+                    type="button"
+                    className="hover:underline"
+                    title={et.nome}
+                    onClick={() => onGotoEtapa(et.id)}
+                  >
+                    {et.ab}
+                  </button>
+                </th>
+              ))}
+              <th className="cf-total-col px-2 py-2 text-center font-semibold">
+                Total
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {empresas.map((emp) => {
+              const slug = slugEmpresa(emp)
+              const total = ETAPAS_FECHAMENTO.filter((et) =>
+                getStatus(map, et.id, slug).liberado,
+              ).length
               return (
-                <li
-                  key={`${f.empresa}-${f.etapa}-${f.at}`}
-                  className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[color:var(--color-line)] pb-2 last:border-0"
-                >
-                  <span>
-                    <strong>{f.empresa}</strong> · {et?.ab ?? f.etapa} →{' '}
-                    {f.liberado ? 'Liberado' : 'Não liberado'}
-                  </span>
-                  <span className="text-xs text-[color:var(--color-muted)]">
-                    {f.by} · {formatWhen(f.at)}
-                  </span>
-                </li>
+                <tr key={emp}>
+                  <td className="sticky left-0 z-[1] bg-[color:var(--color-panel)] px-2 py-1.5 font-medium">
+                    {emp}
+                  </td>
+                  {ETAPAS_FECHAMENTO.map((et) => {
+                    const st = getStatus(map, et.id, slug)
+                    const key = chaveStatus(et.id, slug)
+                    return (
+                      <td key={et.id} className="px-1 py-1 text-center">
+                        <button
+                          type="button"
+                          disabled={!canWrite || busyKey === key}
+                          aria-label={`${emp} · ${et.nome}: ${
+                            st.liberado ? 'Liberado' : 'Não liberado'
+                          }`}
+                          onClick={() => onToggle(emp, et.id)}
+                          className={`cf-cell inline-flex h-11 w-11 items-center justify-center rounded-lg text-base font-semibold ${
+                            st.liberado ? 'cf-cell-ok' : 'cf-cell-pend'
+                          } ${!canWrite ? 'cursor-default opacity-90' : ''}`}
+                        >
+                          {st.liberado ? <Check className="h-4 w-4" /> : '–'}
+                        </button>
+                      </td>
+                    )
+                  })}
+                  <td className="cf-total-col px-2 py-1.5 text-center tabular-nums">
+                    {total}/{TOTAL_ETAPAS_POR_EMPRESA}
+                  </td>
+                </tr>
               )
             })}
-          </ul>
-        </section>
-
-        <section className="glass-panel p-4">
-          <h2 className="text-sm font-semibold">Pendências por etapa</h2>
-          <div className="mt-3 space-y-3 text-sm">
-            {pendencias.map((p) => (
-              <div key={p.id}>
-                <button
-                  type="button"
-                  className="font-medium hover:underline"
-                  onClick={() => onGotoEtapa(p.id)}
-                >
-                  {p.nome}{' '}
-                  <span className="cf-badge ml-1 rounded-full px-1.5 text-[11px]">
-                    {p.pendentes.length}
-                  </span>
-                </button>
-                <p className="mt-1 text-[color:var(--color-muted)]">
-                  {p.pendentes.length === 0
-                    ? 'Nenhuma pendência'
-                    : p.pendentes.slice(0, 8).join(', ') +
-                      (p.pendentes.length > 8
-                        ? ` +${p.pendentes.length - 8}`
-                        : '')}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
+          </tbody>
+        </table>
+        {empresas.length === 0 && (
+          <p className="py-6 text-center text-sm text-[color:var(--color-muted)]">
+            Nenhuma empresa neste filtro.
+          </p>
+        )}
       </div>
     </div>
   )
