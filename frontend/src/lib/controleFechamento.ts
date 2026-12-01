@@ -63,7 +63,7 @@ export const ETAPAS_FECHAMENTO: {
     nome: 'Receitas Financeiras (PIS/COFINS)',
     ab: 'Rec.Fin.',
   },
-  { id: 'irpj_csll', nome: 'IRPJ/CSLL', ab: 'IRPJ' },
+  { id: 'irpj_csll', nome: 'IRPJ/CSLL', ab: 'IRPJ/CSLL' },
   { id: 'apuracao_importacao', nome: 'Apuração Importação', ab: 'Imp.' },
 ]
 

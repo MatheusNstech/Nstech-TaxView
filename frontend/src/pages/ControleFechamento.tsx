@@ -769,7 +769,7 @@ function DashboardView({
                           onClick={() => onToggle(emp, et.id)}
                           className={`cf-cell inline-flex h-11 w-11 items-center justify-center rounded-lg text-base font-semibold ${
                             st.liberado ? 'cf-cell-ok' : 'cf-cell-pend'
-                          } ${!canWrite ? 'cursor-default opacity-90' : ''}`}
+                          } ${!canWrite ? 'opacity-90' : ''}`}
                         >
                           {st.liberado ? <Check className="h-4 w-4" /> : '–'}
                         </button>
@@ -902,7 +902,7 @@ function EtapaView({
                       type="button"
                       disabled={!canWrite || busyKey === key}
                       onClick={() => onToggle(emp)}
-                      className={`inline-flex min-h-11 min-w-[8.5rem] items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold ${
+                      className={`cf-cell inline-flex min-h-11 min-w-[8.5rem] items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold ${
                         st.liberado ? 'cf-cell-ok' : 'cf-cell-pend'
                       }`}
                     >

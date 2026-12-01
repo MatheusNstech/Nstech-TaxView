@@ -542,6 +542,14 @@ html.dark .cf-note {
   color: #fff;
 }
 
+.cf-cell {
+  cursor: pointer;
+}
+
+.cf-cell:disabled {
+  cursor: default;
+}
+
 .cf-cell-ok {
   background: var(--cf-ok);
   color: var(--cf-ok-fg);
