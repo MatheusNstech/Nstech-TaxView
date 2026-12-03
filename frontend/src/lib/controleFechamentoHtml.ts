@@ -4,12 +4,14 @@ import {
   EMPRESAS_FECHAMENTO,
   ETAPAS_FECHAMENTO,
   TOTAL_ETAPAS,
-  TOTAL_ETAPAS_POR_EMPRESA,
   countEmpresasCompletas,
   countLiberados,
   countLiberadosEtapa,
+  empresasDaEtapa,
+  etapaAplica,
   getStatus,
   slugEmpresa,
+  totalEtapasPorEmpresa,
   type StatusMapItem,
 } from './controleFechamento'
 import { formatCompetencia } from './format'
@@ -33,12 +35,13 @@ export function buildControleFechamentoHtml(
   const geradoEm = new Date().toLocaleString('pt-BR')
 
   const kpiCards = ETAPAS_FECHAMENTO.map((et) => {
+    const escopo = empresasDaEtapa(et.id).length
     const ok = countLiberadosEtapa(map, et.id)
-    const pend = EMPRESAS_FECHAMENTO.length - ok
-    const ep = Math.round((ok / EMPRESAS_FECHAMENTO.length) * 100)
+    const pend = escopo - ok
+    const ep = escopo ? Math.round((ok / escopo) * 100) : 0
     return `<div class="kpi">
       <div class="kpi-label">${esc(et.nome)}</div>
-      <div class="kpi-value">${ok}/${EMPRESAS_FECHAMENTO.length}</div>
+      <div class="kpi-value">${ok}/${escopo}</div>
       <div class="kpi-sub">${pend} pendência${pend === 1 ? '' : 's'} · ${ep}%</div>
       <div class="bar"><span style="width:${ep}%"></span></div>
     </div>`
@@ -51,16 +54,21 @@ export function buildControleFechamentoHtml(
   const matrixRows = EMPRESAS_FECHAMENTO.map((emp) => {
     const slug = slugEmpresa(emp)
     const cells = ETAPAS_FECHAMENTO.map((et) => {
+      if (!etapaAplica(et.id, emp)) {
+        return `<td class="na">N/A</td>`
+      }
       const ok = getStatus(map, et.id, slug).liberado
       return `<td class="${ok ? 'ok' : 'pend'}">${ok ? '✓' : '–'}</td>`
     }).join('')
-    const total = ETAPAS_FECHAMENTO.filter((et) =>
-      getStatus(map, et.id, slug).liberado,
+    const totalAplicavel = totalEtapasPorEmpresa(emp)
+    const total = ETAPAS_FECHAMENTO.filter(
+      (et) =>
+        etapaAplica(et.id, emp) && getStatus(map, et.id, slug).liberado,
     ).length
     return `<tr>
       <td class="emp">${esc(emp)}</td>
       ${cells}
-      <td class="total">${total}/${TOTAL_ETAPAS_POR_EMPRESA}</td>
+      <td class="total">${total}/${totalAplicavel}</td>
     </tr>`
   }).join('')
 
@@ -101,34 +109,20 @@ export function buildControleFechamentoHtml(
   .kpis {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-    align-items: stretch;
     gap: 0.75rem;
     margin-top: 1rem;
   }
   .kpi {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 9rem;
     background: rgb(255 255 255 / 0.16);
     border: 1px solid rgb(255 255 255 / 0.25);
     border-radius: 0.75rem;
     padding: 0.75rem;
   }
-  .kpi-label {
-    min-height: 2.625rem;
-    font-size: 0.75rem;
-    opacity: 0.9;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    overflow: hidden;
-  }
-  .kpi-value { font-size: 1.15rem; font-weight: 700; margin-top: 0.2rem; line-height: 1; }
-  .kpi-sub { font-size: 0.7rem; opacity: 0.85; margin-top: 0.25rem; }
+  .kpi-label { font-size: 0.75rem; opacity: 0.9; }
+  .kpi-value { font-size: 1.15rem; font-weight: 700; margin-top: 0.2rem; }
+  .kpi-sub { font-size: 0.7rem; opacity: 0.85; }
   .bar {
-    margin-top: auto;
+    margin-top: 0.45rem;
     height: 0.35rem;
     border-radius: 999px;
     background: rgb(255 255 255 / 0.25);
@@ -178,6 +172,10 @@ export function buildControleFechamentoHtml(
     color: var(--pend);
     background: var(--pend-bg);
   }
+  td.na {
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
   td.total { font-variant-numeric: tabular-nums; }
   .note {
     margin-top: 1rem;
@@ -193,7 +191,7 @@ export function buildControleFechamentoHtml(
 <body>
   <header class="hero">
     <h1>Fechamento de ${esc(mesLabel)}</h1>
-    <p>${empresasOk} de ${EMPRESAS_FECHAMENTO.length} empresas com as ${TOTAL_ETAPAS_POR_EMPRESA} etapas liberadas</p>
+    <p>${empresasOk} de ${EMPRESAS_FECHAMENTO.length} empresas com todas as etapas aplicáveis liberadas</p>
     <div class="kpis">
       <div class="kpi">
         <div class="kpi-label">Geral</div>
@@ -223,7 +221,7 @@ export function buildControleFechamentoHtml(
         </table>
       </div>
     </section>
-    <p class="note">Este arquivo não atualiza sozinho. Gere um novo snapshot no TaxView quando precisar de dados atualizados.</p>
+    <p class="note">Este arquivo não atualiza sozinho. Gere um novo snapshot no TaxView quando precisar de dados atualizados. CPRB aplica-se apenas a 9 empresas.</p>
   </main>
 </body>
 </html>`

@@ -45,6 +45,29 @@ ETAPAS: frozenset[str] = frozenset(
     }
 )
 
+# CPRB só se aplica a estas empresas (nome de exibição).
+EMPRESAS_CPRB: frozenset[str] = frozenset(
+    {
+        "ATS",
+        "BGM",
+        "BSOFT",
+        "DATAMEX",
+        "FUSION",
+        "HIVELOG",
+        "KMM",
+        "NSTECH GR",
+        "TRIZY",
+    }
+)
+
+
+def _assert_etapa_empresa(etapa: str, empresa: str) -> None:
+    if etapa == "cprb" and empresa.strip() not in EMPRESAS_CPRB:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"CPRB não se aplica à empresa {empresa}",
+        )
+
 
 class ControleFechamentoItemOut(BaseModel):
     id: UUID | None = None
@@ -210,6 +233,7 @@ def upsert_item(
 ) -> ControleFechamentoItemOut:
     if body.etapa not in ETAPAS:
         raise HTTPException(status_code=422, detail="Etapa inválida")
+    _assert_etapa_empresa(body.etapa, body.empresa)
     item = body.model_copy(
         update={"competencia": body.competencia.replace(day=1)},
     )
@@ -232,6 +256,8 @@ def liberar_lote(
     client: Annotated[Client, Depends(get_db_client)],
 ) -> list[ControleFechamentoItemOut]:
     comp = body.competencia.replace(day=1)
+    for item in body.items:
+        _assert_etapa_empresa(item.etapa, item.empresa)
     items = [
         item.model_copy(update={"competencia": comp, "liberado": True})
         for item in body.items
@@ -249,6 +275,8 @@ def desfazer(
     user: Annotated[AuthUser, Depends(require_controle_fechamento_writer)],
     client: Annotated[Client, Depends(get_db_client)],
 ) -> list[ControleFechamentoItemOut]:
+    for item in body.items:
+        _assert_etapa_empresa(item.etapa, item.empresa)
     items = [
         item.model_copy(update={"competencia": item.competencia.replace(day=1)})
         for item in body.items

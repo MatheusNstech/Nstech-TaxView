@@ -38,6 +38,21 @@ export const EMPRESAS_FECHAMENTO = [
   'TRIZY',
 ] as const
 
+/** CPRB só se aplica a este subconjunto. */
+export const EMPRESAS_CPRB = [
+  'ATS',
+  'BGM',
+  'BSOFT',
+  'DATAMEX',
+  'FUSION',
+  'HIVELOG',
+  'KMM',
+  'NSTECH GR',
+  'TRIZY',
+] as const
+
+const EMPRESAS_CPRB_SET = new Set<string>(EMPRESAS_CPRB)
+
 export type EtapaFechamentoId =
   | 'faturamento'
   | 'apuracao'
@@ -67,8 +82,6 @@ export const ETAPAS_FECHAMENTO: {
   { id: 'apuracao_importacao', nome: 'Apuração Importação', ab: 'Imp.' },
 ]
 
-export const TOTAL_ETAPAS_POR_EMPRESA = ETAPAS_FECHAMENTO.length
-
 export type TabFechamento = 'dashboard' | EtapaFechamentoId
 
 export function slugEmpresa(nome: string): string {
@@ -84,7 +97,34 @@ export function chaveStatus(etapa: EtapaFechamentoId, empresaSlug: string): stri
   return `${etapa}__${empresaSlug}`
 }
 
-export const TOTAL_ETAPAS = EMPRESAS_FECHAMENTO.length * ETAPAS_FECHAMENTO.length
+/** CPRB só para a lista restrita; demais etapas para todas. */
+export function etapaAplica(etapa: EtapaFechamentoId, empresa: string): boolean {
+  if (etapa !== 'cprb') return true
+  return EMPRESAS_CPRB_SET.has(empresa)
+}
+
+export function etapasDaEmpresa(empresa: string) {
+  return ETAPAS_FECHAMENTO.filter((et) => etapaAplica(et.id, empresa))
+}
+
+export function empresasDaEtapa(etapa: EtapaFechamentoId): readonly string[] {
+  if (etapa === 'cprb') return EMPRESAS_CPRB
+  return EMPRESAS_FECHAMENTO
+}
+
+export function totalEtapasPorEmpresa(empresa: string): number {
+  return etapasDaEmpresa(empresa).length
+}
+
+export function totalItensControle(): number {
+  let n = 0
+  for (const emp of EMPRESAS_FECHAMENTO) {
+    n += totalEtapasPorEmpresa(emp)
+  }
+  return n
+}
+
+export const TOTAL_ETAPAS = totalItensControle()
 
 export interface StatusMapItem {
   liberado: boolean
@@ -137,7 +177,7 @@ export function countLiberados(map: Map<string, StatusMapItem>): number {
   let n = 0
   for (const emp of EMPRESAS_FECHAMENTO) {
     const slug = slugEmpresa(emp)
-    for (const et of ETAPAS_FECHAMENTO) {
+    for (const et of etapasDaEmpresa(emp)) {
       if (getStatus(map, et.id, slug).liberado) n += 1
     }
   }
@@ -149,18 +189,18 @@ export function countLiberadosEtapa(
   etapa: EtapaFechamentoId,
 ): number {
   let n = 0
-  for (const emp of EMPRESAS_FECHAMENTO) {
+  for (const emp of empresasDaEtapa(etapa)) {
     if (getStatus(map, etapa, slugEmpresa(emp)).liberado) n += 1
   }
   return n
 }
 
-/** Empresas com todas as etapas liberadas. */
+/** Empresas com todas as etapas aplicáveis liberadas. */
 export function countEmpresasCompletas(map: Map<string, StatusMapItem>): number {
   let n = 0
   for (const emp of EMPRESAS_FECHAMENTO) {
     const slug = slugEmpresa(emp)
-    if (ETAPAS_FECHAMENTO.every((et) => getStatus(map, et.id, slug).liberado)) {
+    if (etapasDaEmpresa(emp).every((et) => getStatus(map, et.id, slug).liberado)) {
       n += 1
     }
   }
@@ -172,7 +212,7 @@ export function empresaTemPendencia(
   empresa: string,
 ): boolean {
   const slug = slugEmpresa(empresa)
-  return ETAPAS_FECHAMENTO.some((et) => !getStatus(map, et.id, slug).liberado)
+  return etapasDaEmpresa(empresa).some((et) => !getStatus(map, et.id, slug).liberado)
 }
 
 export function empresa100(
@@ -180,7 +220,7 @@ export function empresa100(
   empresa: string,
 ): boolean {
   const slug = slugEmpresa(empresa)
-  return ETAPAS_FECHAMENTO.every((et) => getStatus(map, et.id, slug).liberado)
+  return etapasDaEmpresa(empresa).every((et) => getStatus(map, et.id, slug).liberado)
 }
 
 export function matrizTsv(map: Map<string, StatusMapItem>): string {
@@ -189,11 +229,15 @@ export function matrizTsv(map: Map<string, StatusMapItem>): string {
   )
   const lines = EMPRESAS_FECHAMENTO.map((emp) => {
     const slug = slugEmpresa(emp)
-    const cells = ETAPAS_FECHAMENTO.map((et) =>
-      getStatus(map, et.id, slug).liberado ? 'Liberado' : 'Não liberado',
-    )
-    const total = cells.filter((c) => c === 'Liberado').length
-    return [emp, ...cells, `${total}/${TOTAL_ETAPAS_POR_EMPRESA}`].join('\t')
+    const cells = ETAPAS_FECHAMENTO.map((et) => {
+      if (!etapaAplica(et.id, emp)) return 'N/A'
+      return getStatus(map, et.id, slug).liberado ? 'Liberado' : 'Não liberado'
+    })
+    const aplicaveis = etapasDaEmpresa(emp)
+    const total = aplicaveis.filter((et) =>
+      getStatus(map, et.id, slug).liberado,
+    ).length
+    return [emp, ...cells, `${total}/${aplicaveis.length}`].join('\t')
   })
   return [header, ...lines].join('\n')
 }

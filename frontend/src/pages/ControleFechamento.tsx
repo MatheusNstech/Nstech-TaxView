@@ -8,7 +8,6 @@ import {
   EMPRESAS_FECHAMENTO,
   ETAPAS_FECHAMENTO,
   TOTAL_ETAPAS,
-  TOTAL_ETAPAS_POR_EMPRESA,
   buildStatusMap,
   chaveStatus,
   countEmpresasCompletas,
@@ -16,9 +15,12 @@ import {
   countLiberadosEtapa,
   empresa100,
   empresaTemPendencia,
+  empresasDaEtapa,
+  etapaAplica,
   getStatus,
   matrizTsv,
   slugEmpresa,
+  totalEtapasPorEmpresa,
   type EtapaFechamentoId,
   type StatusMapItem,
   type TabFechamento,
@@ -279,6 +281,7 @@ export default function ControleFechamento() {
 
   const toggleCelula = useCallback(
     (empresa: string, etapa: EtapaFechamentoId) => {
+      if (!etapaAplica(etapa, empresa)) return
       if (!canWrite) {
         setReadOnlyNote(true)
         return
@@ -309,7 +312,7 @@ export default function ControleFechamento() {
 
   const saveObs = useCallback(
     (empresa: string, etapa: EtapaFechamentoId, obs: string) => {
-      if (!canWrite) return
+      if (!canWrite || !etapaAplica(etapa, empresa)) return
       const slug = slugEmpresa(empresa)
       const curr = getStatus(map, etapa, slug)
       const trimmed = obs.slice(0, 500)
@@ -348,7 +351,7 @@ export default function ControleFechamento() {
   const empresasEtapa = useMemo(() => {
     if (tab === 'dashboard') return []
     const q = etapaQ.trim().toLowerCase()
-    return EMPRESAS_FECHAMENTO.filter((emp) => {
+    return empresasDaEtapa(tab).filter((emp) => {
       if (q && !emp.toLowerCase().includes(q)) return false
       const st = getStatus(map, tab, slugEmpresa(emp))
       if (etapaFilter === 'nao' && st.liberado) return false
@@ -438,8 +441,8 @@ export default function ControleFechamento() {
               Fechamento de {mesLabel}
             </h1>
             <p className="mt-1 text-sm text-white/85">
-              {empresasOk} de {EMPRESAS_FECHAMENTO.length} empresas com as{' '}
-              {TOTAL_ETAPAS_POR_EMPRESA} etapas liberadas
+              {empresasOk} de {EMPRESAS_FECHAMENTO.length} empresas com todas as
+              etapas aplicáveis liberadas
             </p>
           </div>
           <GlassMonthPicker
@@ -474,9 +477,10 @@ export default function ControleFechamento() {
             </div>
           </button>
           {ETAPAS_FECHAMENTO.map((et) => {
+            const escopo = empresasDaEtapa(et.id).length
             const ok = countLiberadosEtapa(map, et.id)
-            const pend = EMPRESAS_FECHAMENTO.length - ok
-            const ep = Math.round((ok / EMPRESAS_FECHAMENTO.length) * 100)
+            const pend = escopo - ok
+            const ep = escopo ? Math.round((ok / escopo) * 100) : 0
             return (
               <button
                 key={et.id}
@@ -489,7 +493,7 @@ export default function ControleFechamento() {
                   {et.nome}
                 </p>
                 <p className="mt-1 text-lg font-semibold leading-none text-white">
-                  {ok}/{EMPRESAS_FECHAMENTO.length}
+                  {ok}/{escopo}
                 </p>
                 <p className="mt-1 text-xs text-white/75">
                   {pend} pendência{pend === 1 ? '' : 's'}
@@ -513,8 +517,8 @@ export default function ControleFechamento() {
           label="Dashboard"
         />
         {ETAPAS_FECHAMENTO.map((et) => {
-          const pend =
-            EMPRESAS_FECHAMENTO.length - countLiberadosEtapa(map, et.id)
+          const escopo = empresasDaEtapa(et.id).length
+          const pend = escopo - countLiberadosEtapa(map, et.id)
           return (
             <TabBtn
               key={et.id}
@@ -747,8 +751,11 @@ function DashboardView({
           <tbody>
             {empresas.map((emp) => {
               const slug = slugEmpresa(emp)
-              const total = ETAPAS_FECHAMENTO.filter((et) =>
-                getStatus(map, et.id, slug).liberado,
+              const totalAplicavel = totalEtapasPorEmpresa(emp)
+              const total = ETAPAS_FECHAMENTO.filter(
+                (et) =>
+                  etapaAplica(et.id, emp) &&
+                  getStatus(map, et.id, slug).liberado,
               ).length
               return (
                 <tr key={emp}>
@@ -756,6 +763,19 @@ function DashboardView({
                     {emp}
                   </td>
                   {ETAPAS_FECHAMENTO.map((et) => {
+                    if (!etapaAplica(et.id, emp)) {
+                      return (
+                        <td key={et.id} className="px-1 py-1 text-center">
+                          <span
+                            className="cf-cell cf-cell-na inline-flex h-11 w-11 items-center justify-center rounded-lg text-xs font-semibold"
+                            aria-label={`${emp} · ${et.nome}: não se aplica`}
+                            title="Não se aplica"
+                          >
+                            N/A
+                          </span>
+                        </td>
+                      )
+                    }
                     const st = getStatus(map, et.id, slug)
                     const key = chaveStatus(et.id, slug)
                     return (
@@ -777,7 +797,7 @@ function DashboardView({
                     )
                   })}
                   <td className="cf-total-col px-2 py-1.5 text-center tabular-nums">
-                    {total}/{TOTAL_ETAPAS_POR_EMPRESA}
+                    {total}/{totalAplicavel}
                   </td>
                 </tr>
               )
@@ -822,8 +842,9 @@ function EtapaView({
   onLiberarClick: () => void
 }) {
   const meta = ETAPAS_FECHAMENTO.find((e) => e.id === etapa)!
+  const escopo = empresasDaEtapa(etapa).length
   const ok = countLiberadosEtapa(map, etapa)
-  const pct = Math.round((ok / EMPRESAS_FECHAMENTO.length) * 100)
+  const pct = escopo ? Math.round((ok / escopo) * 100) : 0
   const pendentesVisiveis = empresas.filter(
     (emp) => !getStatus(map, etapa, slugEmpresa(emp)).liberado,
   ).length
@@ -834,7 +855,8 @@ function EtapaView({
         <div>
           <h2 className="text-lg font-semibold">{meta.nome}</h2>
           <p className="text-sm text-[color:var(--color-muted)]">
-            {ok} de {EMPRESAS_FECHAMENTO.length} liberadas · {pct}%
+            {ok} de {escopo} liberadas · {pct}%
+            {etapa === 'cprb' ? ' · somente empresas aplicáveis' : ''}
           </p>
           <div className="mt-2 h-2 w-48 max-w-full overflow-hidden rounded-full bg-[color:var(--color-line)]">
             <div

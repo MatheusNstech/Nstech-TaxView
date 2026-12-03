@@ -561,6 +561,16 @@ html.dark .cf-note {
   border: 1px solid var(--cf-pend-border);
 }
 
+.cf-cell-na {
+  cursor: default;
+  background: transparent;
+  color: var(--color-muted);
+  border: 1px dashed var(--color-line);
+  opacity: 0.7;
+  font-size: 0.65rem;
+  letter-spacing: 0.02em;
+}
+
 .cf-kpi-scroll {
   display: grid;
   grid-auto-flow: column;
